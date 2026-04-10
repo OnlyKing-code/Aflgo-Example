@@ -1,0 +1,7 @@
+POST /login?fail=open-sesam HTTP/1.1
+Host: localhost
+Host: localhost-alt
+Authorization: Basic dGVzdA==
+Content-Length: 7
+
+letmeim

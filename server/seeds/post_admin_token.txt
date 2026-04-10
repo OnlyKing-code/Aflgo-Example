@@ -1,0 +1,6 @@
+POST /admin HTTP/1.1
+Host: localhost
+Authorization: Token zero
+Content-Length: 4
+
+0001

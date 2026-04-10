@@ -148,6 +148,11 @@ Routes include:
 - `/upload`
 - `/admin`
 - `/chunk`
+- `/config`
+- `/batch`
+- `/trace`
+- `/session`
+- `/metrics`
 
 Several intentional bugs live behind combinations of:
 
@@ -160,7 +165,18 @@ Several intentional bugs live behind combinations of:
 - `X-Debug`
 - magic body bytes or query markers
 
+Additional deeper gates now also combine:
+
+- parsed query key/value states
+- parsed cookie key/value states
+- semicolon-delimited body key/value fields
+- simple body checksum matching
+- structured multi-line batch commands
+- bearer token segment shape checks
+
 The crashes are deterministic and chosen to be easy for AFL/AFLGo to detect.
+
+The seed corpus in both `fuzz/seeds/` and `server/seeds/` now includes base requests, near-miss requests, and route-specific structured bodies so AFL mutations can climb toward deeper targets instead of only shallow direct triggers.
 
 ## AFLGo Workflow
 

@@ -1,0 +1,11 @@
+POST /batch?commit=1 HTTP/1.1
+Host: localhost
+X-Batch-Mode: txn
+X-Route: one
+X-Route: two
+Content-Length: 35
+
+BEGIN
+SET key=1
+FREE cachex
+COMMIT

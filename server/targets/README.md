@@ -19,6 +19,8 @@ Recommended `BBtargets.txt` entries are the actual crash lines inside these func
 - `bug_bad_function_pointer`
 - `bug_oob_stack_write`
 - `bug_use_after_free`
+- `bug_heap_oob_write`
+- `bug_uncaught_exception`
 
 Use line-based targets like:
 
@@ -33,5 +35,7 @@ Suggested campaign order:
 3. target `bug_oob_stack_write`
 4. target `bug_bad_function_pointer`
 5. target `bug_use_after_free`
+6. target `bug_heap_oob_write`
+7. target `bug_uncaught_exception`
 
 This keeps early campaigns shallow and later campaigns more selective.

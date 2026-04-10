@@ -27,5 +27,7 @@ void bug_abort();
 void bug_bad_function_pointer();
 void bug_oob_stack_write();
 void bug_use_after_free();
+void bug_heap_oob_write();
+void bug_uncaught_exception();
 
 #endif

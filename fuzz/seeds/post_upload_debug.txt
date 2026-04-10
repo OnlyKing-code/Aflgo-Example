@@ -1,0 +1,6 @@
+POST /upload HTTP/1.1
+Host: localhost
+X-Debug: compress
+Content-Length: 4
+
+ZL1B

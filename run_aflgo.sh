@@ -13,16 +13,25 @@ rm -rf $BUILD_DIR $TMP_DIR $OUT_DIR
 mkdir -p $BUILD_DIR $TMP_DIR $OUT_DIR
 mkdir -p $TMP_DIR/dot-files
 
-echo "[*] Setting target locations (pointing to bugs in bugs.cpp)..."
-# In AFLGo, you specify target lines to guide the fuzzer
-cat <<EOF > $TMP_DIR/BBtargets.txt
-bugs.cpp:7
-bugs.cpp:12
-bugs.cpp:16
-bugs.cpp:21
-bugs.cpp:27
-bugs.cpp:35
-EOF
+echo "[*] Setting target locations (pointing to bug sink functions in bugs.cpp)..."
+TARGET_FUNCS=(
+    bug_null_deref
+    bug_divide_by_zero
+    bug_abort
+    bug_bad_function_pointer
+    bug_oob_stack_write
+    bug_use_after_free
+    bug_heap_oob_write
+    bug_uncaught_exception
+)
+
+: > $TMP_DIR/BBtargets.txt
+for fn in "${TARGET_FUNCS[@]}"; do
+    line=$(grep -n "void ${fn}()" fuzz/bugs.cpp | head -n1 | cut -d: -f1)
+    if [ -n "$line" ]; then
+        echo "bugs.cpp:${line}" >> $TMP_DIR/BBtargets.txt
+    fi
+done
 
 export CC=$AFLGO/instrument/aflgo-clang
 export CXX=$AFLGO/instrument/aflgo-clang++

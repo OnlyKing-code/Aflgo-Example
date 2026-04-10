@@ -1,0 +1,7 @@
+GET /trace?node=edge&depth=1 HTTP/1.1
+Host: localhost
+X-Trace: abcdef0123456789
+X-Span: 12345678
+Cookie: sid=abc123; role=user
+X-Debug: trace-decode
+

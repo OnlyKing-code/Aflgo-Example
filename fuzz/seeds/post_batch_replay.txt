@@ -1,0 +1,9 @@
+POST /batch?stage=shadow HTTP/1.1
+Host: localhost
+X-Batch-Mode: replay
+X-Batch-Checksum: 99
+Cookie: role=operator; sid=xyz
+Content-Length: 27
+
+PATCH /admin
+SET role=user

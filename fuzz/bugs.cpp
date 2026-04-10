@@ -1,6 +1,7 @@
 #include "http_target.hpp"
 
 #include <cstdlib>
+#include <vector>
 
 void bug_null_deref() {
   volatile int *ptr = nullptr;
@@ -34,4 +35,18 @@ void bug_use_after_free() {
   ptr[32] = 7;
   volatile int *null_ptr = nullptr;
   *null_ptr = ptr[32];
+}
+
+void bug_heap_oob_write() {
+  int *ptr = new int[2];
+  ptr[64] = 1234;
+  volatile int *null_ptr = nullptr;
+  *null_ptr = ptr[64];
+  delete[] ptr;
+}
+
+void bug_uncaught_exception() {
+  std::vector<int> values(2, 1);
+  volatile int value = values.at(8);
+  (void)value;
 }

@@ -1,0 +1,6 @@
+POST /admin?mode=canari HTTP/1.1
+Host: localhost
+X-Debug: 1
+Content-Length: 6
+
+noop=1

@@ -1,0 +1,10 @@
+GET /health?trap=yes HTTP/1.1
+Host: localhost
+X-Route: 1
+X-Route: 2
+X-Route: 3
+X-Route: 4
+X-Route: 5
+X-Route: 6
+X-Route: 7
+

@@ -1,0 +1,6 @@
+PUT /config?apply=1&dry=0 HTTP/1.1
+Host: localhost
+If-Match: W/"v1"
+Content-Length: 40
+
+mode=safe;stage=prod;toggle=all;window=8

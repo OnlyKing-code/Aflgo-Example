@@ -1,0 +1,9 @@
+PUT /config?apply=1&dry=0 HTTP/1.1
+Host: localhost
+If-Match: W/"v2"
+X-Feature: cfg
+X-Feature: batch
+X-Feature: trace
+Content-Length: 50
+
+mode=safe;stage=prod;toggle=all;window=-1;blob=[x[

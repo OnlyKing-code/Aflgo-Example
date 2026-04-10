@@ -3,8 +3,12 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
+#include <unordered_map>
+#include <vector>
 
 namespace {
+
+using KvMap = std::unordered_map<std::string, std::string>;
 
 bool split_message(const std::string &input, std::string &header_blob, std::string &body) {
   const std::string crlf_marker = "\r\n\r\n";
@@ -77,6 +81,70 @@ bool has_query_flag(const Request &request, const std::string &flag) {
   return request.query.find(flag) != std::string::npos;
 }
 
+std::vector<std::string> split_with_delim(const std::string &input, char delim) {
+  std::vector<std::string> out;
+  std::string token;
+  std::istringstream stream(input);
+  while (std::getline(stream, token, delim)) {
+    out.push_back(token);
+  }
+  return out;
+}
+
+KvMap parse_kv_pairs(const std::string &input, char pair_delim, char kv_delim) {
+  KvMap out;
+  for (const std::string &piece : split_with_delim(input, pair_delim)) {
+    if (piece.empty()) {
+      continue;
+    }
+    size_t eq = piece.find(kv_delim);
+    if (eq == std::string::npos) {
+      continue;
+    }
+    std::string key = trim(piece.substr(0, eq));
+    std::string value = trim(piece.substr(eq + 1));
+    if (!key.empty()) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+std::string query_value(const Request &request, const std::string &name) {
+  KvMap query_kv = parse_kv_pairs(request.query, '&', '=');
+  auto it = query_kv.find(name);
+  if (it == query_kv.end()) {
+    return "";
+  }
+  return it->second;
+}
+
+std::string cookie_value(const Request &request, const std::string &name) {
+  KvMap cookies = parse_kv_pairs(header_value(request, "Cookie"), ';', '=');
+  auto it = cookies.find(name);
+  if (it == cookies.end()) {
+    return "";
+  }
+  return it->second;
+}
+
+bool is_digits(const std::string &value) {
+  if (value.empty()) {
+    return false;
+  }
+  return std::all_of(value.begin(), value.end(), [](unsigned char ch) {
+    return std::isdigit(ch) != 0;
+  });
+}
+
+unsigned int checksum8(const std::string &value) {
+  unsigned int sum = 0;
+  for (unsigned char ch : value) {
+    sum += static_cast<unsigned int>(ch);
+  }
+  return sum & 0xffu;
+}
+
 void handle_login(const Request &request) {
   const std::string auth = header_value(request, "Authorization");
   if (request.method == "POST" && auth.rfind("Basic ", 0) == 0 && request.body.find("letmein") != std::string::npos) {
@@ -96,6 +164,89 @@ void handle_upload(const Request &request) {
 
   if (header_value(request, "X-Debug") == "compress" && request.body.find("ZLIB") != std::string::npos) {
     bug_use_after_free();
+  }
+}
+
+void handle_config(const Request &request) {
+  KvMap body_kv = parse_kv_pairs(request.body, ';', '=');
+  if (header_value(request, "If-Match").rfind("W/\"", 0) == 0 && query_value(request, "apply") == "1" &&
+      query_value(request, "dry") == "0" && body_kv["mode"] == "safe" && body_kv["stage"] == "prod" &&
+      body_kv["toggle"] == "all" && checksum8(request.body) == 0x5a) {
+    bug_heap_oob_write();
+  }
+
+  if (header_count(request, "X-Feature") >= 3 && body_kv["window"] == "-1" && request.body.find("[[") != std::string::npos) {
+    bug_oob_stack_write();
+  }
+}
+
+void handle_batch(const Request &request) {
+  std::vector<std::string> commands = split_with_delim(request.body, '\n');
+  for (std::string &command : commands) {
+    command = trim(command);
+  }
+
+  size_t non_empty = 0;
+  for (const std::string &command : commands) {
+    if (!command.empty()) {
+      ++non_empty;
+    }
+  }
+
+  if (header_value(request, "X-Batch-Mode") == "txn" && query_value(request, "commit") == "1" && non_empty >= 4 &&
+      request.body.find("BEGIN") != std::string::npos && request.body.find("COMMIT") != std::string::npos &&
+      request.body.find("FREE cache") != std::string::npos && header_count(request, "X-Route") >= 2) {
+    bug_use_after_free();
+  }
+
+  if (header_value(request, "X-Batch-Mode") == "replay" && cookie_value(request, "role") == "operator" &&
+      query_value(request, "stage") == "shadow" && request.body.find("PATCH /admin") != std::string::npos) {
+    const std::string expected = header_value(request, "X-Batch-Checksum");
+    if (is_digits(expected)) {
+      try {
+        if (static_cast<unsigned int>(std::stoul(expected)) == checksum8(request.body)) {
+          bug_heap_oob_write();
+        }
+      } catch (...) {
+      }
+    }
+  }
+}
+
+void handle_trace(const Request &request) {
+  if (header_value(request, "X-Trace").size() == 16 && header_value(request, "X-Span").size() == 8 &&
+      query_value(request, "node") == "edge" && query_value(request, "depth") == "2" &&
+      cookie_value(request, "sid").size() >= 6 && request.body.find("chain=alpha>beta>gamma") != std::string::npos) {
+    bug_bad_function_pointer();
+  }
+
+  if (header_value(request, "X-Codec") == "rle" && query_value(request, "inflate") == "1" &&
+      header_value(request, "X-Debug") == "trace-decode") {
+    std::vector<std::string> chunks = split_with_delim(request.body, ';');
+    if (chunks.size() >= 5 && request.body.find("A12") != std::string::npos && request.body.find("B0") != std::string::npos) {
+      bug_uncaught_exception();
+    }
+  }
+}
+
+void handle_session(const Request &request) {
+  const std::string auth = header_value(request, "Authorization");
+  if (auth.rfind("Bearer ", 0) != 0) {
+    return;
+  }
+
+  const std::string token = auth.substr(7);
+  std::vector<std::string> token_parts = split_with_delim(token, '.');
+  if (query_value(request, "kdf") == "pbkdf2" && query_value(request, "refresh") == "0" &&
+      header_value(request, "X-Nonce").size() == 5 && is_digits(header_value(request, "X-Nonce")) &&
+      token_parts.size() == 3 && token_parts[0].size() == 4 && token_parts[1].size() == 4 && token_parts[2].size() == 4 &&
+      request.body.find("rotate=true") != std::string::npos) {
+    bug_divide_by_zero();
+  }
+
+  if (header_value(request, "X-Session-Mode") == "legacy" && query_value(request, "refresh") == "1" &&
+      request.body.find("grant=admin") != std::string::npos && checksum8(token) == 0x42) {
+    bug_null_deref();
   }
 }
 
@@ -217,6 +368,26 @@ int process_request(const std::string &input) {
 
   if (request.path == "/admin") {
     handle_admin(request);
+    return 0;
+  }
+
+  if (request.path == "/config" && request.method == "PUT") {
+    handle_config(request);
+    return 0;
+  }
+
+  if (request.path == "/batch" && request.method == "POST") {
+    handle_batch(request);
+    return 0;
+  }
+
+  if (request.path == "/trace") {
+    handle_trace(request);
+    return 0;
+  }
+
+  if (request.path == "/session") {
+    handle_session(request);
     return 0;
   }
 
